@@ -1,0 +1,422 @@
+{
+  "info": {
+    "name": "MILKFLOW Local API (SQLite Flow)",
+    "_postman_id": "a7f3c9d1-6b4e-4c9a-9f1a-010203040506",
+    "description": "Complete MILKFLOW local SQLite + Next.js App Router API collection for testing all dairy distribution ERP + CRM workflows in Postman before Supabase migration.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "token", "value": "" },
+    { "key": "productId_CM500", "value": "" },
+    { "key": "routeId_Vasee1", "value": "" },
+    { "key": "customerId", "value": "" },
+    { "key": "supplierId", "value": "" },
+    { "key": "deliveryId", "value": "" },
+    { "key": "invoiceId", "value": "" },
+    { "key": "returnId", "value": "" },
+    { "key": "damageId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Health & Auth",
+      "item": [
+        {
+          "name": "Health Check (DB + IST + FY)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          }
+        },
+        {
+          "name": "Login as Admin (auto-saves token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) { pm.collectionVariables.set('token', json.token); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@milkflow.local\",\n  \"password\": \"milkflow123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Current User & Permissions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Masters (Routes, Products, Categories, Customers, Suppliers)",
+      "item": [
+        {
+          "name": "List Delivery Routes (4 Seeded Routes)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.routes && json.routes.length > 0) { pm.collectionVariables.set('routeId_Vasee1', json.routes[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/routes" }
+        },
+        {
+          "name": "List Products (P001-P009 incl CURD 140 & CURD 145)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.products && json.products.length > 0) { pm.collectionVariables.set('productId_CM500', json.products[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/products" }
+        },
+        {
+          "name": "Update Product Rate (creates rate history + audit log)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentRate\": \"26.00\",\n  \"effectiveFrom\": \"2026-11-01\",\n  \"reason\": \"November dairy rate update\"\n}"
+            },
+            "url": "{{baseUrl}}/api/products/{{productId_CM500}}"
+          }
+        },
+        {
+          "name": "List Stock Categories (IN, HOME, LESS, HAND)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/stock-categories" }
+        },
+        {
+          "name": "List Customers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.customers && json.customers.length > 0) { pm.collectionVariables.set('customerId', json.customers[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/customers" }
+        },
+        {
+          "name": "Create Customer + Monthly Subscription",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"LAKSHMI MILK PARLOUR\",\n  \"phone\": \"9876543210\",\n  \"customerType\": \"MONTHLY_SUBSCRIBER\",\n  \"routeId\": \"{{routeId_Vasee1}}\",\n  \"address\": \"RS Puram, Coimbatore\"\n}"
+            },
+            "url": "{{baseUrl}}/api/customers"
+          }
+        },
+        {
+          "name": "List Suppliers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.suppliers && json.suppliers.length > 0) { pm.collectionVariables.set('supplierId', json.suppliers[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/suppliers" }
+        }
+      ]
+    },
+    {
+      "name": "2. Purchases, Inventory & Sales",
+      "item": [
+        {
+          "name": "Record Purchase (Atomic Stock-In + Weighted Avg Cost)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierId\": \"{{supplierId}}\",\n  \"purchaseDate\": \"2026-11-12\",\n  \"categoryCode\": \"IN\",\n  \"notes\": \"Morning dairy procurement\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId_CM500}}\",\n      \"quantity\": \"100.000\",\n      \"unitCost\": \"22.00\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/purchases"
+          }
+        },
+        {
+          "name": "View Derived Stock & Weighted Avg Cost",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/inventory/stock" }
+        },
+        {
+          "name": "Record Sale (Cash / GPay / Credit)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"saleDate\": \"2026-11-12\",\n  \"customerId\": \"{{customerId}}\",\n  \"paymentMode\": \"CASH\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId_CM500}}\",\n      \"quantity\": \"20.000\",\n      \"unitPrice\": \"26.00\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/sales"
+          }
+        },
+        {
+          "name": "Inventory Movements Ledger",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/inventory/movements" }
+        }
+      ]
+    },
+    {
+      "name": "3. Daily Delivery & Monthly Billing",
+      "item": [
+        {
+          "name": "Record Daily Delivery + Not-Delivered",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.delivery && json.delivery.id) { pm.collectionVariables.set('deliveryId', json.delivery.id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deliveryDate\": \"2026-11-12\",\n  \"routeId\": \"{{routeId_Vasee1}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId_CM500}}\",\n      \"plannedQty\": \"5.000\",\n      \"deliveredQty\": \"4.000\",\n      \"notDeliveredQty\": \"1.000\",\n      \"notDeliveredReason\": \"Customer out of station\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/deliveries"
+          }
+        },
+        {
+          "name": "Reconcile Daily Delivery at Day End",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"reconciliationNote\": \"1 unit returned to cold storage\"\n}" },
+            "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/reconcile"
+          }
+        },
+        {
+          "name": "Generate Idempotent Monthly Invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.invoice && json.invoice.id) { pm.collectionVariables.set('invoiceId', json.invoice.id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"billingMonth\": \"2026-11\"\n}"
+            },
+            "url": "{{baseUrl}}/api/billing/generate"
+          }
+        },
+        {
+          "name": "Finalize Monthly Invoice (Immutable)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/billing/{{invoiceId}}/finalize"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Returns & Damages Workflows",
+      "item": [
+        {
+          "name": "1) Record Return (does NOT re-enter stock)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.returnRecord && json.returnRecord.id) { pm.collectionVariables.set('returnId', json.returnRecord.id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"returnDate\": \"2026-11-12\",\n  \"routeId\": \"{{routeId_Vasee1}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"reason\": \"Unsold packets from route\",\n  \"items\": [\n    { \"productId\": \"{{productId_CM500}}\", \"quantity\": \"2.000\" }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/returns"
+          }
+        },
+        {
+          "name": "2) Inspect Return",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inspectionNotes\": \"Seal intact, cold chain maintained\",\n  \"approvedForRestock\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/returns/{{returnId}}/inspect"
+          }
+        },
+        {
+          "name": "3) Approve Return (re-enters sellable stock)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/returns/{{returnId}}/approve"
+          }
+        },
+        {
+          "name": "1) Record Damage (duplicate-guarded)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.damage && json.damage.id) { pm.collectionVariables.set('damageId', json.damage.id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"damageDate\": \"2026-11-12\",\n  \"routeId\": \"{{routeId_Vasee1}}\",\n  \"productId\": \"{{productId_CM500}}\",\n  \"quantity\": \"1.000\",\n  \"reason\": \"Leaking pouch during loading\"\n}"
+            },
+            "url": "{{baseUrl}}/api/damages"
+          }
+        },
+        {
+          "name": "2) Approve Damage (creates stock-out movement)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/damages/{{damageId}}/approve"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Cash Management, Expenses, P&L & Audit",
+      "item": [
+        {
+          "name": "Record Operating Expense",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expenseDate\": \"2026-11-12\",\n  \"category\": \"FUEL\",\n  \"paymentMode\": \"CASH\",\n  \"amount\": \"150.00\",\n  \"description\": \"Route 1 delivery van petrol\"\n}"
+            },
+            "url": "{{baseUrl}}/api/expenses"
+          }
+        },
+        {
+          "name": "Preview Daily Cash Summary",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/cash/daily?date=2026-11-12"
+          }
+        },
+        {
+          "name": "Close Daily Cash (Carry-Forward + Shortage/Excess + Lock)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closingDate\": \"2026-11-12\",\n  \"actualCashInHand\": \"370.00\",\n  \"notes\": \"End of day drawer count\"\n}"
+            },
+            "url": "{{baseUrl}}/api/cash/close"
+          }
+        },
+        {
+          "name": "Adjust Locked Cash Closing (Recomputes later days)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closingDate\": \"2026-11-12\",\n  \"adjustmentDelta\": \"50.00\",\n  \"reason\": \"Found ₹50 note under coin tray\"\n}"
+            },
+            "url": "{{baseUrl}}/api/cash/adjustments"
+          }
+        },
+        {
+          "name": "Profit & Loss Report (Weighted-Avg COGS, Est vs Finalized)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reports/pnl?from=2026-11-01&to=2026-11-30"
+          }
+        },
+        {
+          "name": "Day & Month Timeline Ledger (Month-wise or Day-wise)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reports/timeline?month=2026-11"
+          }
+        },
+        {
+          "name": "Audit Logs",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/audit-logs" }
+        }
+      ]
+    }
+  ]
+}
+
